@@ -18,6 +18,9 @@ namespace Yosymfony\Toml;
  */
 class KeyStore
 {
+    // Used as sets (name => true) for O(1) membership tests. They were plain
+    // lists checked with in_array(), which is O(n) per lookup and made parsing
+    // a document with n keys/tables O(n^2).
     private $keys = [];
     private $tables = [];
     private $arrayOfTables = [];
@@ -31,18 +34,14 @@ class KeyStore
             throw new \LogicException("The key \"{$name}\" is not valid.");
         }
 
-        $this->keys[] = $this->composeKeyWithCurrentPrefix($name);
+        $this->keys[$this->composeKeyWithCurrentPrefix($name)] = true;
     }
 
     public function isValidKey(string $name) : bool
     {
         $composedKey = $this->composeKeyWithCurrentPrefix($name);
 
-        if (in_array($composedKey, $this->keys, true) === true) {
-            return false;
-        }
-
-        return true;
+        return !isset($this->keys[$composedKey]);
     }
 
     public function addTableKey(string $name) : void
@@ -55,7 +54,7 @@ class KeyStore
         $this->currentArrayOfTable = $this->getArrayOfTableKeyFromTableKey($name);
         $this->addkey($name);
         $this->currentTable = $name;
-        $this->tables[] = $name;
+        $this->tables[$name] = true;
     }
 
     public function isValidTableKey($name) : bool
@@ -110,7 +109,7 @@ class KeyStore
     public function isValidArrayTableKey(string $name) : bool
     {
         $isInArrayOfTables = isset($this->arrayOfTables[$name]);
-        $isInKeys = in_array($name, $this->keys, true);
+        $isInKeys = isset($this->keys[$name]);
 
         if ((!$isInArrayOfTables && !$isInKeys) || ($isInArrayOfTables && $isInKeys)) {
             return true;
@@ -121,7 +120,7 @@ class KeyStore
 
     public function isRegisteredAsTableKey(string $name) : bool
     {
-        return in_array($name, $this->tables);
+        return isset($this->tables[$name]);
     }
 
     public function isRegisteredAsArrayTableKey(string $name) : bool
@@ -131,7 +130,7 @@ class KeyStore
 
     public function isTableImplicitFromArryTable(string $name) : bool
     {
-        $isInImplicitArrayOfTables = in_array($name, $this->implicitArrayOfTables);
+        $isInImplicitArrayOfTables = isset($this->implicitArrayOfTables[$name]);
         $isInArrayOfTables = isset($this->arrayOfTables[$name]);
 
         if ($isInImplicitArrayOfTables && !$isInArrayOfTables) {
@@ -190,7 +189,7 @@ class KeyStore
         array_pop($nameParts);
 
         while (count($nameParts) != 0) {
-            $this->implicitArrayOfTables[] = implode('.', $nameParts);
+            $this->implicitArrayOfTables[implode('.', $nameParts)] = true;
             array_pop($nameParts);
         }
     }
